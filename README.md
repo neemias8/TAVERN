@@ -16,14 +16,14 @@ the accounts share, so abstraction is what remains once the objectives are state
 
 **TAVERN** is the framework that performs the task end to end, in six stages:
 
-| \# | Stage | What it contributes | 
-| ----- | ----- | ----- | 
-| 1 | Pre-processing | documents, verses, the pericope layer, pronoun/entity chains | 
-| 2 | Temporal annotation | ISO 24617-1:2012 (ISO-TimeML) events, times, links | 
-| 3 | Anchoring and alignment | the induced timeline, anchor scaffold, event clusters | 
-| 4 | Relational graph | the TAEG, typed inter- and intra-document relations | 
-| 5 | Guided abstractive generation | one fused version per event, in induced order | 
-| 6 | Evaluation | held-out chronology, reference consolidation, metrics | 
+| # | Stage | What it contributes |
+|---|---|---|
+| 1 | Pre-processing | documents, verses, the pericope layer, pronoun/entity chains |
+| 2 | Temporal annotation | ISO 24617-1:2012 (ISO-TimeML) events, times, links |
+| 3 | Anchoring and alignment | the induced timeline, anchor scaffold, event clusters |
+| 4 | Relational graph | the TAEG, typed inter- and intra-document relations |
+| 5 | Guided abstractive generation | one fused version per event, in induced order |
+| 6 | Evaluation | held-out chronology, reference consolidation, metrics |
 
 The framework's governing design principle is the separation of **temporal
 planning** from **surface realisation**: the chronology of the output is settled
@@ -85,7 +85,7 @@ execution, not the later refinement branch.
 The post-hoc branch archive reports the following comparison between the
 thesis package and the deployed package on `posthoc-stage3-refinement`:
 
-| Measure | Thesis package (`main`) | Refinement package (branch) |
+| Measure | Baseline in branch report (thesis package) | Deployed branch package |
 |---|---:|---:|
 | Kendall's τ | 0.9274 | **0.9383** |
 | Reference-event coverage | 149/168 (88.69%) | **157/168 (93.45%)** |
@@ -95,14 +95,15 @@ thesis package and the deployed package on `posthoc-stage3-refinement`:
 | B-cubed F1 | 0.5194 | **0.5572** |
 | End-to-end ROUGE-L | 0.6224 | **0.6665** |
 
-The branch also reports a structural-only run against the thesis package
-(76.32% purity, τ = 0.9363, 157/168 coverage). This is a different checkout
-from the deployed-package result above: changes to `scaffold.py` and
-`biblical_calendar.py` are not gated by the refinement flag. Therefore, the
-comparison is a package-level result, not an isolated causal estimate of the
-grouping algorithm. See the [branch's results report](https://github.com/neemias8/TAVERN/blob/posthoc-stage3-refinement/results/README.md)
-for the package provenance, per-configuration metrics, artifacts, and
-reproduction commands.
+The archive compares the thesis package at commit `c4465bc3` with the
+refinement package at commit `280190f`. It also reports a structural-only run
+against the thesis package (76.32% purity, τ = 0.9363, 157/168 coverage).
+This is a different checkout from the deployed-package result above: changes
+to `scaffold.py` and `biblical_calendar.py` are not gated by the refinement
+flag. Therefore, the comparison is a package-level result, not an isolated
+causal estimate of the grouping algorithm. See [the branch's results report](https://github.com/neemias8/TAVERN/blob/posthoc-stage3-refinement/results/README.md)
+for package provenance, per-configuration metrics, artifacts, and reproduction
+commands.
 
 An earlier README draft reported a separate snapshot (τ = 0.9395, 73.95%
 purity, 2.52% day-mixing, 291 clusters, 155/168 coverage). Those figures are
@@ -140,14 +141,17 @@ The post-hoc refinement (`scripts/posthoc_stage3_refinement.py`) introduces:
 
 * **Interpolated-anchor discounting:** discounts anchor affinity by 0.60 when either unit's scaffold position is interpolated rather than pinned by an observed temporal expression.
 
+The deployed branch also includes un-gated changes to the temporal scaffold
+and biblical-calendar profile; the benchmark script's three isolated
+refinements are not the only differences between packages.
+
 ### Impact on Evaluated Expert Cases
 
-The earlier structural snapshot increased cluster purity from **44.4% to
-73.95%** and reduced day-mixing to **2.52%**. The latest deployed-package
-report gives **74.14%** purity and **2.59%** cross-day mixing; the structural
-report against the thesis package gives **76.32%** and **1.75%**,
-respectively. These are different package states, as detailed above and in the
-branch archive.
+The latest deployed-package report gives **74.14%** purity and **2.59%**
+cross-day mixing; the structural report against the thesis package gives
+**76.32%** and **1.75%**, respectively. The earlier preliminary snapshot is
+recorded above as superseded; these current results refer to different package
+states, as detailed in the branch archive.
 
 * **Case A01 (Mark 12:35–36 vs. Matthew 23:22):** Correctly matches Mark 12:35–36 with Matthew 22:41–46 and Luke 20:41–44 (the question about David's Son); isolates Matthew 23:22 (the Woes to the Scribes).
 
