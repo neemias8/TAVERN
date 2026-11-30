@@ -4,7 +4,7 @@
 
 *A framework for Abstractive Narrative Consolidation from multiple overlapping accounts.*
 
-**Narrative Consolidation** is a Natural Language Processing task formulated in
+**Narrative Consolidation (NC)** is a Natural Language Processing task formulated in
 this doctoral work: given several long narrative accounts of the same events,
 produce one continuous account that is chronologically correct, carries every
 detail any source contributes, and states shared material once. It is not
@@ -16,39 +16,34 @@ the accounts share, so abstraction is what remains once the objectives are state
 
 **TAVERN** is the framework that performs the task end to end, in six stages:
 
-| # | Stage | What it contributes |
-|---|---|---|
-| 1 | Pre-processing | documents, verses, the pericope layer |
-| 2 | Temporal annotation | ISO 24617-1:2012 (ISO-TimeML) events, times, links |
-| 3 | Anchoring and alignment | the induced timeline, event clusters |
-| 4 | Relational graph | the TAEG, typed inter- and intra-document relations |
-| 5 | Guided abstractive generation | one fused version per event, in order |
-| 6 | Evaluation | held-out chronology, reference consolidation, metrics |
+| \# | Stage | What it contributes | 
+| ----- | ----- | ----- | 
+| 1 | Pre-processing | documents, verses, the pericope layer, pronoun/entity chains | 
+| 2 | Temporal annotation | ISO 24617-1:2012 (ISO-TimeML) events, times, links | 
+| 3 | Anchoring and alignment | the induced timeline, anchor scaffold, event clusters | 
+| 4 | Relational graph | the TAEG, typed inter- and intra-document relations | 
+| 5 | Guided abstractive generation | one fused version per event, in induced order | 
+| 6 | Evaluation | held-out chronology, reference consolidation, metrics | 
 
 The framework's governing design principle is the separation of **temporal
 planning** from **surface realisation**: the chronology of the output is settled
 symbolically, before any text is generated.
 
-Three works in this doctorate share the task and the sources. **TAEG** (JBCS)
-formulates Narrative Consolidation and solves version selection extractively.
-**NSNC** (IJCNN) generalises the selection to neuro-symbolic abstractive fusion.
-Both take an external, ready-made chronology (Aschmann's harmony of the Gospels)
-as an input to alignment. This repository implements the stage that removes that
-dependency: the temporal backbone is **induced** from an ISO-TimeML annotation of
-the sources, and the harmony is held out and read only at evaluation.
+Three works in this doctorate share the task and the sources:
 
-Annotation is one stage of six. It is the stage newly implemented here, which is
-why most of the code added in this repository lives in Stage 2 and Stage 3 — not
-because it is the framework's centre.
+1. **TAEG** (*Journal of the Brazilian Computer Society*, 2026) formulates Narrative Consolidation and solves version selection extractively.
 
-Case study: the four canonical Gospels over the Passion Week.
+2. **NSNC** (*IJCNN*, 2026) generalises the selection to neuro-symbolic abstractive fusion. Both take an external, ready-made chronology (Aschmann's harmony of the Gospels) as an input to alignment.
 
-> PhD thesis — Roger Antonio Finger, UNISINOS
-> *TAVERN: Temporal Anchoring for Version Consolidation — A Framework for
-> Abstractive Narrative Consolidation from Multiple Overlapping Accounts*
+3. **TAVERN** (this repository & PhD thesis) removes that dependency: the temporal backbone is **induced** from an ISO-TimeML annotation of the sources, and the external harmony is held out and read only at Stage 6 evaluation.
+
+Case study: the four canonical Gospels over the Passion Week (1,245 verses).
+
+> **PhD thesis** — Roger Antonio Finger, UNISINOS (Applied Computing)
+>
+> *TAVERN: Temporal Anchoring for Version Consolidation — A Framework for Abstractive Narrative Consolidation from Multiple Overlapping Accounts*
+>
 > Advisor: Prof. Dr. Gabriel de Oliveira Ramos
-
----
 
 ## Why this repository changed
 
@@ -58,271 +53,230 @@ made Kendall's τ — the ordering metric — **1.000 by construction** in every
 configuration ever reported, because the system was never asked to exercise the
 competence the metric measures. The chronology is now reachable only from Stage 6, enforced in code:
 
-```python
+```
 # tavern/config.py
 def assert_no_chronology_import() -> None:
     """Raises if a chronology load originates in stages 1–5."""
+
 ```
 
-τ becomes a measurement. It is **0.9274**. Against a null system that uses
+τ becomes a measurement. It is **0.9274** on the primary run. Against a null system that uses
 **no annotation at all** — N1, positional interleaving of the four documents
 in raw verse order — τ is 0.8140. So 0.9274 closes **61.0%** of the distance
-between "no annotation" and the curated chronology (1.000). Report both
-numbers together; τ alone hides that the useful range is only 0.186 wide.
+between "no annotation" and the curated chronology (1.000). Both numbers belong together; τ alone hides that the useful range is only 0.186 wide.
 
-This is the `ancoragem` configuration (commit-tagged `ancoragem-20260831`),
-the primary configuration this README reports. The earlier `canonical-20260827`
-run (τ = 0.9155, 54.6%) is retained throughout as the **"before" state**: the
-coreference score claimed to use the TIMEX3 inventory's normalisation and the
-anchor chains, but that normalisation never actually reached the score, and a
-hand-picked two-word stop-list stood in for entity discrimination. Addendum 9
-implemented the mechanism the thesis already claimed. Every result below is
-reported both ways.
+The thesis's principal result is the frozen **`ancoragem`** run (τ = 0.9274;
+149/168 reference events matched). A later, separate structural refinement is
+maintained on the [`posthoc-stage3-refinement` branch](https://github.com/neemias8/TAVERN/tree/posthoc-stage3-refinement)
+and its results are being prepared for an FQAS 2027 submission. It is not a
+result reported in the supplied thesis: the thesis has seven chapters, and
+this work was motivated by its specialist-evaluation diagnostics.
 
-The previous four-stage pipeline is preserved under `legacy/` rather than
-deleted.
-
----
-
-## Architecture
-
-- **Stage 1** — token layer, 91 pericopes, entity chains.
-- **Stage 2** — ISO-TimeML Layer A (conformant `<EVENT>`/`<TIMEX3>`/`<SIGNAL>`/
-  `<TLINK>`/`<SLINK>`/`<ALINK>`/`<MLINK>`) and Layer B, derived from it (modal
-  paths, veridicality partition, closure under Allen's algebra).
-- **Stage 3** — event units, a shared day axis, progressive profile alignment
-  across documents, a weighted tournament, the typed cross-document event graph.
-- **Stage 4** — relational graph attention over the typed graph.
-- **Stage 5** — micro-abstractive fusion, one paragraph per candidate
-  canonical event, in induced order, each checked against the accounts it was
-  built from — keep every detail, invent none, state each once — and re-asked or
-  handed to a deterministic union when it fails. The third axis compares 5-grams
-  and so catches literal repetition only; the paraphrase-robust measure
-  (`fidelity.excess_repetition`) is reported but does not gate.
-- **Stage 6** — the only place the harmony and the reference may be read.
-
-The wall: the Aschmann chronology and the Golden Sample are reachable only from Stage 6, enforced by `config.assert_no_chronology_import()`.
-
----
+The previous four-stage pipeline is preserved under `legacy/` rather than deleted.
 
 ## Results
 
-Measured by `run_experiments.py --all --backbone ollama --backbone-model
-gemma4:26b --ollama-repeat-penalty 1.1` on the digest-pinned corpus. Full
-numbers in `outputs/<tag>/results.json`; the discussion belongs to the thesis, not here.
+The thesis reports the frozen `ancoragem` system at Kendall's τ = **0.9274**
+over 149/168 reference events (88.7% coverage). With Gemma 4 26B, the
+consolidation reaches ROUGE-L **0.6224**, recovers 165/168 reference events
+(98.2%), and has 99.5% source-term recall. These figures describe the thesis
+execution, not the later refinement branch.
 
-| Measure | canonical (before) | **ancoragem (primary)** |
-|---|---|---|
-| τ · pairwise · coverage | 0.9155 · 0.9577 · 0.8512 (143/168) | **0.9274 · 0.9637 · 0.8869 (149/168)** |
-| Clusters | 249 | **289** |
-| Purity | 30.8% | **44.4%** |
-| B-cubed F1 | 0.498 | **0.519** |
-| R-L, extractive (induced order + grouping) | 0.594 | **0.662** |
-| R-L, abstractive end-to-end (Ollama) | 0.497 | **0.622** |
-| Content coverage (overall / multi-source) | 91.2% / 89.7% | **98.8% / 98.3%** |
-| Selection accuracy vs. floor | 0.2973 < 0.3446 (74) | **0.3600 > 0.3411 (75)** |
-| Errors (not-detected/not-aligned/over/under/transposed/day-boundary/leaked) | 0/21/25/87/31/1/0 | **0/20/23/91/29/2/0** |
+The post-hoc branch archive reports the following comparison between the
+thesis package and the deployed package on `posthoc-stage3-refinement`:
 
-The abstractive row is the only one the Stage 5 fusion work moved (R-L 0.566
-→ 0.604 with the fixes, → 0.622 on gemma4:26b; content coverage 93.3% →
-98.8%). Everything else in this table is Stage 3 or Stage 4. τ, pairwise,
-coverage, clusters, purity and B-cubed were re-measured on this artefact and
-reproduce to the digit; selection accuracy and the error-taxonomy line are
-carried over from the run before the Stage 5 work, because re-measuring them
-requires `--downstream`, which would overwrite the frozen artefact and break the
-digest the human evaluation is tied to. The point stands either way: the
-faithfulness of the fusion and the quality of the induced chronology are
-separable, and here they were separated by measurement rather than by argument.
-`ancoragem` keeps its name across that change; the pre-fix artefacts are
-recoverable from `ancoragem-20260831`.
+| Measure | Thesis package (`main`) | Refinement package (branch) |
+|---|---:|---:|
+| Kendall's τ | 0.9274 | **0.9383** |
+| Reference-event coverage | 149/168 (88.69%) | **157/168 (93.45%)** |
+| Clusters | 289 | 347 |
+| Multi-witness cluster purity | 44.44% | **74.14%** |
+| Cross-day mixing | 9.15% | **2.59%** |
+| B-cubed F1 | 0.5194 | **0.5572** |
+| End-to-end ROUGE-L | 0.6224 | **0.6665** |
 
-**What these numbers do not say:**
+The branch also reports a structural-only run against the thesis package
+(76.32% purity, τ = 0.9363, 157/168 coverage). This is a different checkout
+from the deployed-package result above: changes to `scaffold.py` and
+`biblical_calendar.py` are not gated by the refinement flag. Therefore, the
+comparison is a package-level result, not an isolated causal estimate of the
+grouping algorithm. See the [branch's results report](https://github.com/neemias8/TAVERN/blob/posthoc-stage3-refinement/results/README.md)
+for the package provenance, per-configuration metrics, artifacts, and
+reproduction commands.
 
-- τ has a floor: N1 (no annotation at all) gives 0.8140 at K = 169 windows, the
-  curated event count — a granularity target supplied from outside, not tuned
-  against N1's own τ; at K = 289 it gives 0.8259. ancoragem closes 61.0% of the
-  range to the ceiling.
-- τ is protected by construction: `removed_arcs` is 0 with the induced
-  grouping, 614 with the curated one, and τ falls to 0.6296 under that grouping.
-- Purity is 44.4% against an 89.5% ceiling, not against 100%.
-- 26 verses are claimed by two curated events each; 4 events are invisible
-  to any verse-indexed instrument, which is why `gold_clusters` reads 165.
-- Selection accuracy is 0.3600 against a floor of 0.3411 **over the same
-  subset** — the floors over 95 and over 75 events are not interchangeable.
-- Stage 3's two halves do not separate: fixing either alone **makes the system
-  worse** (B = 0.4916, C = 0.4794, against A = 0.6620).
-- The architecture's own ceiling is R-L 0.7948, and the pre-registered bar
-  was 0.7954 — set above the achievable maximum.
-- `lexical_baseline` wins: recall@1 0.5126 against 0.4369 for the annotated score.
-- The absolute-day projection is 38% populated (42/112 day, 46/112 part).
-- Three of the five ablations improve some headline metric, because the
-  reference covers only 87.5% of the sources' vocabulary and restricting
-  output is rewarded.
-- The pre-registered criterion is **not met**: 0.7605 against 0.7954.
+An earlier README draft reported a separate snapshot (τ = 0.9395, 73.95%
+purity, 2.52% day-mixing, 291 clusters, 155/168 coverage). Those figures are
+retained here as historical, superseded results; the committed branch archive
+above is the current report.
 
-### Two corrections to the prior work
+## Post-hoc Stage 3 grouping refinement
 
-The "prior work" is TAEG (Algorithm 1, the JBCS baseline,
-`tavern/baselines/__init__.py`, [github.com/neemias8/TAEG](https://github.com/neemias8/TAEG)).
-Against the reference's own event numbering (not text similarity), TAEG's
-reported centrality-based selection accuracy of 0.489 becomes **0.337** — the
-analytical floor; only its length heuristic (0.632) beats chance. Event #28
-cites Luke 13:34–35, outside the Luke 19–24 scope, so 363 citations resolve
-to 362 versions, which shifts the version distribution and the floor.
+### Diagnostic Background
 
-The published degradation curve reproduces to within 0.02 of ROUGE-L at every
-level, which is what makes these comparison points usable.
+The refinement was motivated by the thesis's blind evaluation with three
+theological specialists. On a 1–4 scale, TAVERN scored 3.96 for detail
+completeness versus 1.96 for selecting the longest account (p = 0.0020).
+Source-fidelity scores were 3.67 versus 3.96 (p = 0.2500; not evidence of
+equivalence), while fluency was lower (2.97 versus 4.00, p = 0.0078).
+Qualitative feedback identified cross-document grouping as the main structural
+limitation. The post-hoc work below is a separate follow-on experiment, not a
+claim that the thesis achieved perfect completeness or zero hallucinations.
 
----
+Auditing Stage 3 uncovered three architectural causes in the frozen baseline:
+
+1. **Unconstrained profile column merges (`_mergeable`):** Adjacent columns in the profile alignment were merged into canonical episodes whenever verse contiguity permitted, even when the two columns shared *no source Gospel in common*, manufacturing cross-document identity out of mere narrative adjacency.
+
+2. **Dormant lexical/dense semantics in pair scoring:** While dense embeddings were configured in `config.py`, `pipeline.py` passed `embeddings=None` to `cluster_units`. Pair scoring relied on exact lemma matches in `PredicateIDF` (causing verbs like *SIT* in Mark 12:36 to collide with Matthew 23:22).
+
+3. **Spurious interpolation credit in anchor scoring:** `anchor_compatibility` treated linearly interpolated day-positions identically to observed narrative `<TIMEX3>` pins, allowing long unanchored monologues (John 14–16) to claim high temporal affinity with Synoptic action scenes.
+
+### Three Non-Destructive Refinements
+
+The post-hoc refinement (`scripts/posthoc_stage3_refinement.py`) introduces:
+
+* **Contiguous-span book overlap guard:** `_mergeable` requires `set(cur_books) & set(nxt_books)` before joining adjacent columns.
+
+* **Combined semantic representations:** `predicate_similarity` wires 96-dim SVD dense unit embeddings and content-word bigram TF-IDF vectors into `PredicateIDF` (40% dense, 25% bigram TF-IDF, 35% ISO predicate vector).
+
+* **Interpolated-anchor discounting:** discounts anchor affinity by 0.60 when either unit's scaffold position is interpolated rather than pinned by an observed temporal expression.
+
+### Impact on Evaluated Expert Cases
+
+The earlier structural snapshot increased cluster purity from **44.4% to
+73.95%** and reduced day-mixing to **2.52%**. The latest deployed-package
+report gives **74.14%** purity and **2.59%** cross-day mixing; the structural
+report against the thesis package gives **76.32%** and **1.75%**,
+respectively. These are different package states, as detailed above and in the
+branch archive.
+
+* **Case A01 (Mark 12:35–36 vs. Matthew 23:22):** Correctly matches Mark 12:35–36 with Matthew 22:41–46 and Luke 20:41–44 (the question about David's Son); isolates Matthew 23:22 (the Woes to the Scribes).
+
+* **Case A02 (John 13:29–30 vs. Luke 22:29–30):** Separates Judas's departure into the night from Jesus's promise of thrones to the Apostles.
+
+* **Case A04 (John 13:31 vs. Peter's Denial Prediction):** Excludes John 13:31 ("Now is the Son of Man glorified") and correctly aligns John 13:36–38 with Matthew 26:33–35, Mark 14:29–31, and Luke 22:31–34.
+
+* **Case A07 (John 16:16 vs. Peter's Courtyard Denial):** Separates John 16:16 from the courtyard scene; Matthew 26:69–70, Mark 14:67–68, and Luke 22:55–57 align, while Mark 14:66 is not included in that cluster.
+
+To run the post-hoc benchmark:
+
+```
+python scripts/posthoc_stage3_refinement.py
+
+```
 
 ## What the measurements show, and what they cannot
 
-Four cautions belong next to the tables above. They are not disclaimers; each is a measured result.
+- **The ordering baseline is strong.** A positional system with no annotation
+  reaches Kendall's τ = 0.8140 on this corpus; the thesis's induced timeline
+  reaches 0.9274. Read these together, not as though the full [−1, 1] range
+  were available to the system.
+- **Grouping remains the main structural limitation.** The thesis reports
+  44.4% cluster purity against an estimated 89.5% ceiling. The later branch
+  reports better purity, but its package also changes scaffold and calendar
+  behavior; see the scope note above before interpreting that difference.
+- **Version selection is not established as better than chance.** On the 75
+  contested events, the selector scores 0.3600 against a random-selection
+  floor of 0.3411. The thesis's exact null test gives z = 0.37 and
+  P(random selector scores as high) = 0.31; the result is not statistically
+  distinguishable from chance.
+- **Specialist evaluation shows a trade-off, not perfect output.** Experts
+  rated detail completeness higher than longest-account selection, but rated
+  fluency lower. The small-sample source-fidelity difference was not
+  statistically significant; this is not evidence that the systems are
+  equivalent.
+- **Automatic lexical checks are safeguards, not proof.** Stage 5 flags
+  likely omissions or unsupported terms and retries or falls back to a
+  deterministic union; the thesis explicitly treats this as reducing, not
+  eliminating, faithfulness risk.
 
-**Kendall's τ has a floor here, and it is high.** A null model that reads no annotation at all — it cuts each document into positional windows and interleaves them by position — reaches τ = 0.8140 at K = 169. The induced system reaches 0.9274, but the useful range is only 0.186.
+## Installation & Setup
 
-**The architecture protects its own metric.** Progressive profile alignment is monotone by construction, so the ordering graph is acyclic, the feedback arc set never fires, and τ cannot register a violation introduced during alignment.
-
-**Reproducibility is not significance.** A ten-seed sweep of the selection metric gives sd = 0.0042. Like the selection-accuracy row above, this sweep predates the Stage 5 work and was not re-run on the frozen artefact.
-
-**The pre-registered criterion is reported as failed.** The criterion was set at substitution level — the induced version selection projected into the curated segmentation — and at that level the result is 0.7605 against 0.7954.
-
-**Faithfulness was a code defect; fusion was a capacity limit.** The Stage 5 fixes took the abstractive configuration from 104 of 289 events failing the fusion premise to 11, and 0 events now lose a detail the accounts carry or assert unsupported content.
-
-Nothing above is reconstructed after the fact. Each is in the thesis with the run that produced it.
-
----
-
-## Install
-
-```bash
-pip install -r requirements.txt
-python -m spacy download en_core_web_sm
 ```
-
-Two dependencies need a note. `rouge-score==0.1.2` fails to build against recent setuptools — install with `--no-build-isolation`, or copy the `rouge_score` package directly into site-packages. `torch` and `torch-geometric` may require platform-specific wheels.
-
-ROUGE-L over a ~16k-token reference cannot use `rouge_score`'s own longest-common-subsequence table, which is quadratic in pure Python and takes minutes per pair. `content_metrics._lcs_length` therefore uses `pylcs` when it is installed and otherwise the bit-parallel algorithm of Crochemore et al. (2001).
-
-## Run
-
-### Everything at once
-
-```bash
-ollama pull gemma4:26b       # once
-python run_all.py            # or, on Windows PowerShell:  .\run-all.bat
-```
-
-A fresh clone needs nothing else: `main` is the default branch and carries the framework, the digest-pinned corpus and the committed consolidation.
-
-```powershell
 git clone https://github.com/neemias8/TAVERN.git
 cd TAVERN
 pip install -r requirements.txt
-python run_all.py
+python -m spacy download en_core_web_sm
+
 ```
 
-The `tavern-thesis-framework` branch is an earlier snapshot, three commits behind `main`, kept for reference only — do not start from it.
+*Notes on dependencies:*
 
-`run_all.py` checks the environment and the corpus digests, measures **both** configurations — extractive, for comparability with the degradation curve, and abstractive, which is what the framework implements.
+* `rouge-score==0.1.2`: if building against recent setuptools fails, install with `pip install --no-build-isolation rouge-score==0.1.2`.
 
-The generation run is 155 model calls — one per multi-source cluster; the 134 single-witness events are emitted verbatim without one, since with a single account there is nothing to fuse — plus one deterministic fallback for failures.
+* `pylcs`: optional C extension for fast LCS calculation. If absent, a bit-parallel fallback is used automatically.
 
-```bash
-python run_all.py --backbone union            # dry run, no model needed
-python run_all.py --skip-extractive           # if that run already exists
-python run_all.py --backbone primera --model allenai/PRIMERA
+* `torch`: required only for Stage 4 GNN. Without it, Stage 4 falls back to unpropagated aggregation.
+
+## Running TAVERN
+
+### Full Pipeline Run
+
+```
+ollama pull gemma4:26b
+python run_all.py            # On Windows: .\run-all.bat
+
 ```
 
-### One stage at a time
+### Reproducing Experiments & Tables
 
-```bash
-# stages 1–5 only. Reads no chronology and no reference.
+```
+# Stages 1–5 only (reads no external chronology or reference)
 python main.py --backbone ollama --backbone-model gemma4:26b
 
-# the measured tables  (~12 min on 2 cores, plus generation if abstractive)
+# Full evaluation suite (~12 min on 2 cores)
 python run_experiments.py --all --tag main --backbone extractive
 
-# subsets
-python run_experiments.py --timeline --errors
-python run_experiments.py --ablations
-```
+# Post-Hoc Stage 3 Grouping Refinement Benchmark
+python scripts/posthoc_stage3_refinement.py
 
-Ablations are switches, not edits:
-
-```bash
-python main.py --no-veridicality --no-scaffold --cascade 1
-python main.py --projection absolute --year 33
 ```
 
 ### Outputs
 
-Under `outputs/<tag>/`:
+Artefacts are written to `outputs/<tag>/`:
 
-| Path | Contents |
-|---|---|
-| `annotation/<book>.tml` | conformant stand-off ISO-TimeML, one per Gospel |
-| `annotation/<book>.tokens.xml` | the token layer the annotation points into |
-| `annotation/<book>.json` | derived projection: modal paths, closed network |
-| `stage3/timeline.json` | induced order, clusters, conflicts |
-| `consolidated.txt` | the consolidated narrative |
-| `consolidated_with_markers.txt` | the same, with event markers for auditing |
-| `results.json` | every measured figure (`run_experiments.py`) |
+* `annotation/<book>.tml`: conformant stand-off ISO-TimeML annotations.
 
-Both `outputs/canonical/` and `outputs/ancoragem/` are kept: canonical as the pre-Addendum-9 "before" state, ancoragem as the primary configuration.
+* `stage3/timeline.json`: induced event order, clusters, and detected conflicts.
 
-No information exists only in the JSON projection: the `.tml` documents are sufficient to reproduce the pipeline, which is what makes the annotation a resource rather than an intermediate representation.
+* `consolidated.txt`: the final unified, non-redundant abstractive narrative.
 
----
+* `consolidated_with_markers.txt`: consolidated text tagged with event IDs for audit.
 
-## Data
+* `results.json`: all quantitative evaluation metrics.
 
-> **Third-party material.** `data/` contains the New International Version text of the four Gospels for the Passion Week (© Biblica, Inc.) and Aschmann's harmony of the Gospels. Neither is the author's original work.
-
-1,245 verses across the four Gospels (Passion Week scope), the Aschmann harmony (held out, Stage 6 only), and the Golden Sample reference (Stage 6 only). Identified by content digest and verified on every run.
-
-Digests, known input defects, and the half-verse citation ambiguity behind the purity ceiling: [`DATA_PROVENANCE.md`](DATA_PROVENANCE.md).
-
----
-
-## Layout
+## Repository Structure
 
 ```
 TAVERN/
-├── main.py
-├── run_experiments.py
+├── main.py                          # CLI entry point for Stages 1–5
+├── run_experiments.py               # Stage 6 quantitative evaluation suite
+├── run_all.py                       # End-to-end execution and packaging
 ├── scripts/
+│   ├── posthoc_stage3_refinement.py # Separate post-hoc Stage 3 experiment
+│   ├── null_model_n1.py             # Positional interleaving baseline (τ = 0.8140)
+│   ├── cluster_purity.py            # B-cubed and purity evaluation against gold
+│   ├── check_text_quality.py        # Faithfulness and repetition auditing
+│   └── seed_sweep_selection.py      # Statistical significance testing
 ├── tavern/
-│   ├── config.py
-│   ├── pipeline.py
-│   ├── stage1_preprocessing/
-│   ├── stage2_temporal_annotation/
-│   ├── stage3_anchoring_alignment/
-│   ├── stage4_gnn/
-│   ├── stage5_generation/
-│   ├── stage6_evaluation/
-│   └── baselines/
-├── avaliacao_humana/
-├── legacy/
-├── CLAUDE.md
-└── DATA_PROVENANCE.md
+│   ├── config.py                    # Global config & assert_no_chronology_import()
+│   ├── pipeline.py                  # Orchestration across stages 1–5
+│   ├── stage1_preprocessing/        # Segmentation, pericopes, entity chains
+│   ├── stage2_temporal_annotation/  # ISO-TimeML events, timexes, links
+│   ├── stage3_anchoring_alignment/  # Scaffold, profile alignment, graph induction
+│   ├── stage4_gnn/                  # Relational GNN for version selection
+│   ├── stage5_generation/           # Constrained abstractive fusion
+│   └── stage6_evaluation/           # Ground truth chronology, metrics
+├── avaliacao_humana/                # Specialist evaluation instruments & frozen booklet
+└── DATA_PROVENANCE.md               # Corpus hashes, verse maps, and caveats
+
 ```
 
-## Not implemented here
+## Citation & Publications
 
-- `bart`/`pegasus`/`primera`/`instruct` are written but unrun on the induced timeline; their curated-timeline numbers are quoted from NSNC.
-- BERTScore is wired but not run; the figures quoted come from the published work.
-- No intrinsic annotation evaluation exists (no manual reference); the six consistency checks substitute.
-- A half-verse-precise key — caps purity/B-cubed at ~89.5%, costs ~0.031 of R-L against the curated ceiling; not fixed (see `DATA_PROVENANCE.md`).
-- The length asymmetry in `predicate_similarity`'s cosine — no compensation for a short account competing against a longer wrong candidate.
-- `class_agreement`'s and `modal_compatibility`'s weights — measured net-harmful / near-zero, not reweighted.
-- The absolute-day projection is only ~38–41% populated (42/112 day, 46/112 part) — declared future work, not fixed here.
+If you use TAVERN or the Narrative Consolidation task formulation, please cite:
 
----
-
-## Citation
-
-```bibtex
+```
 @article{finger2026narrative,
   author  = {Finger, Roger Antonio and Cortes, Eduardo Gabriel and
              Rigo, Sandro José and Ramos, Gabriel de Oliveira},
@@ -331,41 +285,41 @@ TAVERN/
   journal = {Journal of the Brazilian Computer Society},
   volume  = {32},
   number  = {1},
+  pages   = {1--24},
   year    = {2026},
   doi     = {10.5753/jbcs.2026.7717},
-  note    = {TAEG, Algorithm 1: https://github.com/neemias8/TAEG}
+  note    = {TAEG: https://github.com/neemias8/TAEG}
 }
 
 @inproceedings{finger2026neurosymbolic,
   author    = {Finger, Roger Antonio and Cortes, Eduardo Gabriel and
                Rigo, Sandro Jose and De Oliveira Ramos, Gabriel},
+  title     = {Neurosymbolic Narrative Consolidation: Grounding Abstractive
+               MDS and LLMs with Temporal Event Graphs},
   booktitle = {2026 International Joint Conference on Neural Networks (IJCNN)},
-  title     = {Neurosymbolic Narrative Consolidation: Grounding Abstractive MDS and LLMs with Temporal Event Graphs},
-  year      = {2026},
   pages     = {1--7},
+  year      = {2026},
   doi       = {10.1109/IJCNN69854.2026.11729849},
-  note      = {NSNC: https://github.com/neemias8/Neuro-Symbolic-Narrative-Consolidation ;
-               Artefacts: Zenodo 10.5281/zenodo.19262044}
+  url       = {https://doi.org/10.1109/IJCNN69854.2026.11729849},
+  note      = {NSNC: https://github.com/neemias8/Neuro-Symbolic-Narrative-Consolidation}
 }
+
 ```
 
-## References
+### Related Works & Context
 
-- ISO 24617-1:2012. *Language resource management — Semantic annotation framework — Part 1: Time and events.*
-- Pustejovsky, J. et al. (2010). ISO-TimeML: An International Standard for Temporal Annotation.
-- Allen, J. F. (1983). Maintaining Knowledge about Temporal Intervals.
-- Eades, P., Lin, X. & Smyth, W. F. (1993). A Fast and Effective Heuristic for the Feedback Arc Set Problem.
-- Schlichtkrull, M. et al. (2018). Modeling Relational Data with Graph Convolutional Networks.
-- Veličković, P. et al. (2018). Graph Attention Networks.
-- Kendall, M. G. (1938). A New Measure of Rank Correlation.
-- Lin, C.-Y. (2004). ROUGE: A Package for Automatic Evaluation of Summaries.
-- Aschmann, P. Chronology of the Four Gospels.
+* Cunha, A., Sena, C. & Barbosa, J. R. (2026). *Agentic Multi-Document Summarization with Anchoring and Consolidation of Parallel Events: An Experiment with the Four Gospels.* Anais do XX Workshop de Engenharia de Sistemas Agentes, Seus Ambientes e Aplicações (WESAAC/BRACIS 2026).
+
+* Aschmann, P. *Chronology of the Four Gospels.*
+
+* ISO 24617-1:2012. *Language Resource Management — Semantic Annotation Framework — Part 1: Time and Events.*
 
 ## Acknowledgements
 
-EMBRAPII · AKCIT · CNPq 313845/2023-9 · Positivo Tecnologia S/A.
-Reference consolidation: Cunha (2025); Cunha & Sena (2026).
+This research was conducted within the Graduate Program in Applied Computing at UNISINOS, supported by EMBRAPII, AKCIT, CNPq (313845/2023-9), and Positivo Tecnologia S/A.
+
+Reference consolidation and golden sample: Cunha (2025); Cunha & Sena (2026).
 
 ## License
 
-Academic research project — UNISINOS. This licence covers the code and the stand-off annotation artefacts. It does **not** cover the New International Version text or Aschmann's harmony of the Gospels.
+Academic research project — UNISINOS. This licence covers the code and the stand-off annotation artefacts. It does **not** cover the New International Version text (© Biblica, Inc.) or Aschmann's harmony, present in `data/` strictly for cryptographic reproducibility — see [DATA_PROVENANCE.md](DATA_PROVENANCE.md).
